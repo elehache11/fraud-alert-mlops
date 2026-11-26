@@ -1,3 +1,4 @@
+import argparse
 import joblib
 import json
 import mlflow
@@ -26,9 +27,29 @@ modelo = joblib.load(BASE / config["model_path"])
 umbral = config["threshold"]
 criterios = config["acceptance_criteria"]
 
-#Carga de datos de evaluación
-X = pd.read_csv(BASE / "data/X_test.csv")
-y = pd.read_csv(BASE / "data/y_test.csv")["Class"]
+#Selección del entorno de evaluación
+parser = argparse.ArgumentParser()
+
+parser.add_argument(
+    "--ci",
+    action="store_true",
+    help="Utilizar la muestra de pruebas de CI/CD"
+)
+
+args = parser.parse_args()
+
+#Carga de datos según el entorno
+if args.ci:
+    datos = pd.read_csv(BASE / "data/muestra_ci.csv")
+    X = datos.drop(columns=["Class"])
+    y = datos["Class"]
+    entorno = "CI/CD"
+else:
+    X = pd.read_csv(BASE / "data/X_test.csv")
+    y = pd.read_csv(BASE / "data/y_test.csv")["Class"]
+    entorno = "Local"
+
+print("Entorno de evaluacion:", entorno)
 
 #Evaluación de la inferencia
 inicio = time.perf_counter()
@@ -75,6 +96,7 @@ with mlflow.start_run(run_name="Validacion_Automatizada"):
         "modelo": config["model_name"],
         "version": config["model_version"],
         "umbral": umbral,
+	"entorno": entorno,
         "registros_evaluados": len(X),
         "recall_minimo": criterios["min_recall"],
         "precision_minima": criterios["min_precision"]
@@ -90,13 +112,17 @@ resultado = {
     "modelo": config["model_name"],
     "version": config["model_version"],
     "umbral": umbral,
+    "entorno": entorno,
     "registros_evaluados": len(X),
     "metricas": metricas,
     "estado": estado
 }
 
 with open(
-    BASE / "evidence/evaluacion_automatizada.json",
+    BASE / "evidence" / (
+        "evaluacion_ci.json"
+        if args.ci else "evaluacion_automatizada.json"
+    ),
     "w",
     encoding="utf-8"
 ) as f:
