@@ -2,7 +2,7 @@
     "model_name": "Random_Forest",
     "model_version": "1.0.0",
     "model_path": "models/modelo_final_Random_Forest.joblib",
-    "threshold": 0.17,
+    "threshold": 0.99,
     "input_features": 30,
     "preprocessing_required": false,
     "acceptance_criteria": {
