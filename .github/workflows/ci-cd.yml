@@ -1,0 +1,48 @@
+name: Pipeline MLOps y GitOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integracion-continua:
+    name: Integración continua y validación
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Validar sintaxis del código
+        run: python -m compileall -q app scripts tests
+
+      - name: Ejecutar pruebas automatizadas
+        run: python -m pytest tests/ -v --junitxml=evidence/resultados_pytest.xml
+
+      - name: Evaluar desempeño del modelo
+        run: python scripts/evaluar_modelo.py --ci
+
+      - name: Almacenar resultados de validación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-validacion
+          path: |
+            evidence/resultados_pytest.xml
+            evidence/evaluacion_ci.json
+          retention-days: 30
