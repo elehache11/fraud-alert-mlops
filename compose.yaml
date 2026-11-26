@@ -1,0 +1,21 @@
+services:
+  fraud-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: fraud-alert-mlops:1.0.0
+
+    container_name: fraud-alert-api
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

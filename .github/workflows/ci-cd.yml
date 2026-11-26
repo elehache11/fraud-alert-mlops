@@ -46,3 +46,65 @@ jobs:
             evidence/resultados_pytest.xml
             evidence/evaluacion_ci.json
           retention-days: 30
+
+  despliegue-continuo:
+    name: Despliegue continuo y GitOps
+    needs: integracion-continua
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias de validación
+        run: python -m pip install pandas==3.0.3 numpy==1.26.4 requests
+
+      - name: Validar configuración declarativa
+        run: docker compose config
+
+      - name: Construir imagen Docker
+        run: docker compose build
+
+      - name: Aplicar estado deseado
+        run: docker compose up -d --wait
+
+      - name: Validar despliegue e inferencia
+        run: python scripts/validar_despliegue.py
+
+      - name: Simular desviación del estado
+        run: docker compose stop fraud-api
+
+      - name: Reconciliar estado declarativo
+        run: docker compose up -d --wait
+
+      - name: Validar recuperación del servicio
+        run: python scripts/validar_despliegue.py
+
+      - name: Generar evidencia del despliegue
+        if: always()
+        run: |
+          docker compose ps -a > evidence/estado_contenedor.txt
+          docker compose logs > evidence/logs_despliegue.txt
+          docker image ls > evidence/imagen_docker.txt
+
+      - name: Almacenar evidencias del despliegue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-despliegue
+          path: |
+            evidence/validacion_despliegue.json
+            evidence/estado_contenedor.txt
+            evidence/logs_despliegue.txt
+            evidence/imagen_docker.txt
+          retention-days: 30
+
+      - name: Liberar recursos
+        if: always()
+        run: docker compose down
